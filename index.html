@@ -21896,7 +21896,7 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
           let w = imgSizeLigar, h = w * (props.height / props.width);
           if (h > imgSizeLigar) { h = imgSizeLigar; w = h * (props.width / props.height); }
           const formato = b64.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-          doc.setDrawColor(210, 214, 222);
+          doc.setDrawColor(CT[0], CT[1], CT[2]);
           doc.setLineWidth(0.3);
           doc.roundedRect(x - 1.5, rowY - imgSizeLigar - 0.5, imgSizeLigar + 3, imgSizeLigar + 3, 1.8, 1.8, 'S');
           doc.addImage(b64, formato, x, rowY - imgSizeLigar + 2, w, h);
@@ -21908,7 +21908,7 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
       // por opção), igual às caixinhas de palavra/sílaba de referência.
       const desenharCaixaTextoLigar = (texto, x, rowY, larguraMax) => {
         const tw = Math.min(larguraMax, doc.getTextWidth(texto) + 6);
-        doc.setDrawColor(210, 214, 222);
+        doc.setDrawColor(CT[0], CT[1], CT[2]);
         doc.setLineWidth(0.3);
         doc.roundedRect(x - 3, rowY - altLinha * 0.78, tw, altLinha * 0.95 + 1.5, 1.8, 1.8, 'S');
       };
