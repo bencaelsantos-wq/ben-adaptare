@@ -19583,7 +19583,9 @@ async function buscarImagemItem(i) {
         headers: { 'Authorization': `Bearer ${SB_KEY}` }
       });
       const data = await r.json();
-      urls = (data.hits||[]).slice(0,8).map(h => h.webformatURL);
+      // Reescreve a URL pra passar pela nossa própria função em vez do navegador carregar
+      // direto de cdn.pixabay.com — hotlink direto estava quebrando em algumas redes/navegadores.
+      urls = (data.hits||[]).slice(0,8).map(h => `${PIXABAY_PROXY}?img=${encodeURIComponent(h.webformatURL)}`);
     }
     item.resultados = urls;
     if (!urls.length) { box.innerHTML = '<span style="font-size:12px;color:#B45309">Nenhuma imagem encontrada para "'+item.termo+'".</span>'; return; }
