@@ -22161,25 +22161,25 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
       continue;
     }
     if (isH) {
-      const CORES_LOUMIND_ATIV = [[52,74,140],[91,125,184],[123,140,166],[94,163,155]];
-      // Selo numerado colorido por questão — uma cor por número (gira pela paleta), não por
-      // verbo de comando, pra dar a mesma sensação de "cartão colorido" de materiais feitos à mão.
-      const CORES_SELO_QUESTAO_ATIV = [[249,115,22],[34,197,94],[234,179,8],[168,85,247],[59,130,246],[236,72,153]];
+      // Tudo (selo numerado, barra de comando) usa a MESMA cor que o profissional escolheu no
+      // formulário (CT), em vez de paletas próprias independentes — antes misturava até 3 cores
+      // diferentes (a do tema, a do verbo de comando, a do número da questão) sem relação com a
+      // cor selecionada, o que o profissional apontou como inconsistente.
       const VERBOS_COMANDO_ATIV = [
-        { re: /\b(ESCREVA|RESPONDA)\b/i, icone: 'lapis', cor: CORES_LOUMIND_ATIV[0] },
-        { re: /\b(MARQUE|ASSINALE)\b/i, icone: 'x', cor: CORES_LOUMIND_ATIV[1] },
-        { re: /\bCIRCULE\b/i, icone: 'circulo', cor: CORES_LOUMIND_ATIV[2] },
-        { re: /\b(LIGUE|ASSOCIE)\b/i, icone: 'ligar', cor: CORES_LOUMIND_ATIV[3] },
-        { re: /\bCOMPLETE\b/i, icone: 'completar', cor: CORES_LOUMIND_ATIV[0] },
-        { re: /\b(DESENHE|ILUSTRE)\b/i, icone: 'desenho', cor: CORES_LOUMIND_ATIV[1] }
+        { re: /\b(ESCREVA|RESPONDA)\b/i, icone: 'lapis' },
+        { re: /\b(MARQUE|ASSINALE)\b/i, icone: 'x' },
+        { re: /\bCIRCULE\b/i, icone: 'circulo' },
+        { re: /\b(LIGUE|ASSOCIE)\b/i, icone: 'ligar' },
+        { re: /\bCOMPLETE\b/i, icone: 'completar' },
+        { re: /\b(DESENHE|ILUSTRE)\b/i, icone: 'desenho' }
       ];
       const comandoAtiv = (isQuestaoNumeradaAtiv || isLinhaComandoAtiv)
-        ? (VERBOS_COMANDO_ATIV.find(v => v.re.test(linhaT)) || { icone: 'generico', cor: CORES_LOUMIND_ATIV[2] })
+        ? (VERBOS_COMANDO_ATIV.find(v => v.re.test(linhaT)) || { icone: 'generico' })
         : null;
       const matchNumSelo = isQuestaoNumeradaAtiv ? linhaT.match(/^(\d+)\./) : null;
       y += 2;
       if (comandoAtiv) {
-        const [r,g,b] = comandoAtiv.cor;
+        const [r,g,b] = CT;
         const textoBarraAtiv = matchNumSelo ? limpa.replace(/^\d+\.\s*/, '') : limpa;
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(fontSize);
@@ -22187,7 +22187,7 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
         const linhasBarraAtiv = doc.splitTextToSize(textoBarraAtiv, maxW - 11 - deslocSelo);
         const altBarraAtiv = Math.max(7, linhasBarraAtiv.length * altLinha + 2);
         if (matchNumSelo) {
-          const corSelo = CORES_SELO_QUESTAO_ATIV[parseInt(matchNumSelo[1], 10) % CORES_SELO_QUESTAO_ATIV.length];
+          const corSelo = CT;
           const raioSelo = Math.max(4, (altBarraAtiv + 0.6) / 2 - 0.5);
           const cySelo = y - 3.8 + (altBarraAtiv + 0.6) / 2;
           doc.setFillColor(corSelo[0], corSelo[1], corSelo[2]);
