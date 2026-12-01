@@ -4298,7 +4298,7 @@ ${contexto}`;
     const resposta = (await chamarClaude({
       prompt: `PERGUNTA DO PROFISSIONAL: ${pergunta}`,
       contextoCacheavel: systemText,
-      modelo: 'claude-sonnet-4-5',
+      modelo: 'claude-sonnet-5-5',
       maxTokens: 350,
       modulo: 'pergunte_aluno',
     })).trim();
@@ -11359,12 +11359,15 @@ ${textoOriginal}`;
   input.disabled = false;
 }
 
+// claude-sonnet-4-5 foi aposentado pela Anthropic em 30/11/2026 — todas as chamadas de IA da
+// plataforma pararam de funcionar até essa troca. Preços mantidos iguais por enquanto (mesma
+// faixa de preço da família Sonnet); ajustar se a Anthropic publicar valores oficiais diferentes.
 const PRECOS_MODELO_IA = {
-  'claude-sonnet-4-5': { input: 3,   output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
+  'claude-sonnet-5-5': { input: 3,   output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
   'claude-haiku-4-5':  { input: 0.8, output: 4,  cacheWrite: 1.0,  cacheRead: 0.08 },
 };
 
-async function chamarClaude({ prompt, maxTokens = 2000, modulo = 'geral', imagensBase64 = [], modelo = 'claude-sonnet-4-5', contextoCacheavel = '' }) {
+async function chamarClaude({ prompt, maxTokens = 2000, modulo = 'geral', imagensBase64 = [], modelo = 'claude-sonnet-5-5', contextoCacheavel = '' }) {
   if (user) {
     const orc = await verificarOrcamentoIA(modulo);
     if (!orc.ok) {
@@ -11404,7 +11407,7 @@ async function chamarClaude({ prompt, maxTokens = 2000, modulo = 'geral', imagen
     const outputTok     = usage.output_tokens || 0;
     const cacheWriteTok = usage.cache_creation_input_tokens || 0;
     const cacheReadTok  = usage.cache_read_input_tokens || 0;
-    const precos = PRECOS_MODELO_IA[modelo] || PRECOS_MODELO_IA['claude-sonnet-4-5'];
+    const precos = PRECOS_MODELO_IA[modelo] || PRECOS_MODELO_IA['claude-sonnet-5-5'];
     const custoUSD = (inputTok * precos.input + outputTok * precos.output + cacheWriteTok * precos.cacheWrite + cacheReadTok * precos.cacheRead) / 1_000_000;
     if (user && !window._devMode) {
       await db.from('usage_logs').insert({
