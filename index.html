@@ -21543,6 +21543,18 @@ function gerarPDFAtividade(doc, opts, W, H, ml, mr) {
     parseInt(_corTemaHex.slice(4,6),16)
   ];
   const FAMILIAS_FONTE_ATIV = { sans: 'helvetica', serif: 'times', mono: 'courier' };
+  // Registra a fonte lúdica direto nesta instância de documento (em vez de confiar só no
+  // carregamento feito no boot numa instância descartável) — garante que ela exista aqui mesmo
+  // se o VFS/registro de fontes do jsPDF não for de fato compartilhado entre instâncias.
+  if (opts.fonteTipo === 'ludica' && typeof FONTE_LUDICA_B64 !== 'undefined') {
+    try {
+      doc.addFileToVFS('BalooLudica-Bold.ttf', FONTE_LUDICA_B64);
+      doc.addFont('BalooLudica-Bold.ttf', 'BalooLudica', 'normal');
+      doc.addFont('BalooLudica-Bold.ttf', 'BalooLudica', 'bold');
+      doc.addFont('BalooLudica-Bold.ttf', 'BalooLudica', 'italic');
+      window._fonteLudicaCarregada = true;
+    } catch(e) { console.warn('[LouMind] ⚠️ Falha ao registrar fonte lúdica neste PDF.', e); }
+  }
   const fonteEscolhidaAtiv = opts.fonteTipo === 'opendyslexic' && window._openDyslexicCarregada
     ? 'OpenDyslexic'
     : opts.fonteTipo === 'ludica' && window._fonteLudicaCarregada
