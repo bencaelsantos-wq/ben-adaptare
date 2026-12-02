@@ -21643,7 +21643,7 @@ function gerarPDFAtividade(doc, opts, W, H, ml, mr) {
   doc.setLineWidth(0.8);
   doc.roundedRect(xPilulaAtiv, y, larguraPilulaAtiv, alturaPilulaAtiv, alturaPilulaAtiv / 2, alturaPilulaAtiv / 2, 'FD');
   doc.setTextColor(255, 255, 255);
-  doc.text(textoTituloAtiv, W / 2, y + alturaPilulaAtiv / 2 + 3.3, { align: 'center' });
+  doc.text(textoTituloAtiv, W / 2, y + alturaPilulaAtiv / 2 + 1.6, { align: 'center' });
   y += alturaPilulaAtiv + 10;
 
   // ── CONTEÚDO DA FOLHA DO ALUNO ────────────────────────────
@@ -21714,8 +21714,16 @@ function gerarPDFAtividade(doc, opts, W, H, ml, mr) {
       const lj = linhas[j].trim();
       if (j > idxInicio && (inicioNovoItemAtiv(lj) || /^\[BANNER:/i.test(lj) || /^\[NOVAPAGINA\]$/i.test(lj))) break;
       if (lj === '' || /^-{3,}$/.test(lj) || /^\[\/?NEGRITO\]$/i.test(lj)) { altura += 2; continue; }
+      // Só soma a altura cheia de imagem (38mm) quando o marcador é praticamente a linha
+      // inteira (imagem "solta", renderizada em tamanho grande) — dentro de um item de bloco
+      // [LIGAR] (ex: "A) palavra [IMAGEM: nome]") a imagem sai pequena/inline, então contar
+      // 38mm por ocorrência inflava demais a estimativa e forçava quebra de página sem
+      // necessidade, deixando a página anterior quase em branco.
       const qtdImgLinha = (lj.match(/\[IMAGEM:[^\]]*\]/gi) || []).length;
-      if (qtdImgLinha) { altura += qtdImgLinha * 38; continue; }
+      if (qtdImgLinha) {
+        const semMarcadores = lj.replace(/\[IMAGEM:[^\]]*\]/gi, '').trim();
+        if (!semMarcadores) { altura += qtdImgLinha * 38; continue; }
+      }
       const ljClean = lj.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '');
       const ehHeading = lj.length < 90 && lj.length > 3 && lj === lj.toUpperCase() && /[A-ZÀ-Ú]/.test(lj) && !/^\(/.test(lj);
       if (ehHeading) { altura += 10; continue; }
@@ -21925,6 +21933,8 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
       const colDirW = Math.max(20, maxW - (colDirTextX - ml) - 6);
       doc.setDrawColor(CT[0], CT[1], CT[2]);
       doc.setLineWidth(0.4);
+      // Sem moldura ao redor de imagem/palavra aqui — feedback direto: com as bolinhas de ligar
+      // já presentes, as caixas em volta de cada imagem/palavra deixavam o exercício poluído.
       const desenharImgLigar = (nome, x, rowY) => {
         const b64 = nome && opts.imagensPorItem && opts.imagensPorItem[nome];
         if (!b64) return false;
@@ -21933,22 +21943,11 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
           let w = imgSizeLigar, h = w * (props.height / props.width);
           if (h > imgSizeLigar) { h = imgSizeLigar; w = h * (props.width / props.height); }
           const formato = b64.startsWith('data:image/png') ? 'PNG' : 'JPEG';
-          doc.setDrawColor(CT[0], CT[1], CT[2]);
-          doc.setLineWidth(0.9); // contorno mais grosso — efeito "adesivo"
-          doc.roundedRect(x - 1.5, rowY - imgSizeLigar - 0.5, imgSizeLigar + 3, imgSizeLigar + 3, 1.8, 1.8, 'S');
           doc.addImage(b64, formato, x, rowY - imgSizeLigar + 2, w, h);
           return true;
         } catch(e) { return false; }
       };
-      // Moldura arredondada ao redor da palavra, pra cada opção virar um "cartão" separado em
-      // vez de texto solto — aproxima do visual de material de apoio feito à mão (um retângulo
-      // por opção), igual às caixinhas de palavra/sílaba de referência.
-      const desenharCaixaTextoLigar = (texto, x, rowY, larguraMax) => {
-        const tw = Math.min(larguraMax, doc.getTextWidth(texto) + 6);
-        doc.setDrawColor(CT[0], CT[1], CT[2]);
-        doc.setLineWidth(0.9); // contorno mais grosso — efeito "adesivo"
-        doc.roundedRect(x - 3, rowY - altLinha * 0.78, tw, altLinha * 0.95 + 1.5, 1.8, 1.8, 'S');
-      };
+      const desenharCaixaTextoLigar = () => {};
       for (let r = 0; r < numLinhasLigar; r++) {
         const rowY = y + r * alturaLinhaLigar;
         const itEsq = esquerdaLigar[r];
