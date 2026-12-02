@@ -708,6 +708,8 @@ body{font-family:'Inter',sans-serif;background:var(--gr50);color:var(--gr800);mi
 .clinic-card{background:#fff;border:1px solid var(--gr200);border-radius:var(--rmd);padding:18px 20px;margin-bottom:14px}
 .clinic-card-title{font-size:13px;font-weight:600;color:var(--gr800);margin-bottom:12px;display:flex;align-items:center;gap:7px}
 .obj-area{background:var(--gr50);border-radius:var(--rsm);padding:12px 14px;margin-bottom:8px}
+.obj-assistente-destaque{outline:3px solid #2563EB;outline-offset:3px;border-radius:8px;animation:objAssistentePulso 1.4s ease-in-out infinite}
+@keyframes objAssistentePulso{0%,100%{outline-color:#2563EB}50%{outline-color:#93C5FD}}
 .obj-area-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gr400);margin-bottom:6px}
 .obj-area textarea{width:100%;border:1.5px solid var(--gr200);background:#fff;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px;color:var(--gr800);outline:none;resize:vertical;line-height:1.6;min-height:54px;transition:border-color .15s}
 .obj-area textarea:focus{border-color:var(--p-purple,#7C3AED)}
@@ -5137,7 +5139,7 @@ async function lerPerfilDobanco() {
     }
 
     if (data?.organizacao_id) {
-      const { data: org, error: errOrgRead } = await db.from('organizacoes').select(`plano, ativo, motivo_pausa, extra_professores, extra_alunos, extra_ia_pacotes, nome, logo_url, mascote_atividade_url, modelo_ciclo_trabalho, ocultar_identificacao_pdf, ${CAMPOS_ADDON_SELECT}, ${CAMPOS_QTD_SELECT}`).eq('id', data.organizacao_id).maybeSingle();
+      const { data: org, error: errOrgRead } = await db.from('organizacoes').select(`plano, ativo, motivo_pausa, extra_professores, extra_alunos, extra_ia_pacotes, nome, logo_url, mascote_atividade_url, modelo_ciclo_trabalho, ocultar_identificacao_pdf, ocultar_campos_avancados_objetivos, ${CAMPOS_ADDON_SELECT}, ${CAMPOS_QTD_SELECT}`).eq('id', data.organizacao_id).maybeSingle();
       if (errOrgRead) {
         console.error('Falha ao ler dados da organização (add-ons podem não liberar corretamente):', errOrgRead.message);
         toast('Erro ao carregar dados da organização — alguns recursos podem aparecer bloqueados indevidamente. Avise o suporte: ' + errOrgRead.message, 'error');
@@ -5168,6 +5170,7 @@ async function lerPerfilDobanco() {
       window._mascoteAtividadeUrl = org?.mascote_atividade_url || null;
       window._modeloCicloTrabalho = org?.modelo_ciclo_trabalho || 'padrao';
       window._ocultarIdentificacaoPDF = !!org?.ocultar_identificacao_pdf;
+      window._ocultarCamposAvancadosObjetivos = !!org?.ocultar_campos_avancados_objetivos;
     } else {
       window._orcamentoIaMensal = data?.orcamento_ia_mensal ?? 25;
       window._addons = {};
@@ -5188,6 +5191,7 @@ async function lerPerfilDobanco() {
       window._logoEscolaUrl = null;
       window._mascoteAtividadeUrl = null;
       window._modeloCicloTrabalho = 'padrao';
+      window._ocultarCamposAvancadosObjetivos = false;
     }
     if (data?.nome) window._profNomeDB = data.nome;
     if (!window._profNomeDB) {
@@ -6388,6 +6392,10 @@ function renderPagesGestaoClinica() {
         <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--gr700)" title="Quando marcado, os documentos em PDF gerados pela plataforma mostram só o primeiro nome + inicial do sobrenome do paciente, em vez do nome completo.">
           <input type="checkbox" id="chk-ocultar-identificacao" style="width:15px;height:15px;accent-color:var(--p-blue);cursor:pointer" onchange="salvarOcultarIdentificacaoPDF(this.checked)">
           🔒 Ocultar sobrenome nos PDFs
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;color:var(--gr700)" title="Quando marcado, a tela de Objetivos Terapêuticos sempre fica no modo simples — sem arranjo de ensino, status, manutenção e generalização — pra toda a equipe.">
+          <input type="checkbox" id="chk-ocultar-campos-avancados-obj" style="width:15px;height:15px;accent-color:var(--p-blue);cursor:pointer" onchange="salvarOcultarCamposAvancadosObjetivos(this.checked)">
+          🔧 Travar Objetivos Terapêuticos no modo simples
         </label>
         <input type="text" id="inp-nome-instituicao" class="finput" placeholder="Nome da clínica" style="width:200px" onchange="salvarNomeInstituicao(this.value)">
         <div id="logo-preview" style="width:96px;height:44px;border:1.5px dashed var(--gr200);border-radius:var(--rsm);display:flex;align-items:center;justify-content:center;background:var(--bg2);flex-shrink:0;position:relative;cursor:pointer" title="Clique para enviar logo da clínica">
@@ -24663,6 +24671,16 @@ function carregarLogoEscola() {
   if (selModeloCiclo) selModeloCiclo.value = window._modeloCicloTrabalho || 'padrao';
   const chkOcultar = document.getElementById('chk-ocultar-identificacao');
   if (chkOcultar) chkOcultar.checked = !!window._ocultarIdentificacaoPDF;
+  const chkObjSimples = document.getElementById('chk-ocultar-campos-avancados-obj');
+  if (chkObjSimples) chkObjSimples.checked = !!window._ocultarCamposAvancadosObjetivos;
+}
+
+async function salvarOcultarCamposAvancadosObjetivos(valor) {
+  if (!window._organizacaoId) return toast('Sua conta ainda não está vinculada a uma organização — fale com o suporte.', 'error');
+  const { error } = await db.from('organizacoes').update({ ocultar_campos_avancados_objetivos: valor }).eq('id', window._organizacaoId);
+  if (error) return toast('Erro ao salvar: ' + error.message, 'error');
+  window._ocultarCamposAvancadosObjetivos = valor;
+  toast(valor ? 'Objetivos Terapêuticos travado no modo simples pra toda a equipe.' : 'Modo avançado liberado — cada profissional escolhe se quer ver ou não.', 'success');
 }
 
 async function salvarOcultarIdentificacaoPDF(valor) {
@@ -25595,7 +25613,17 @@ async function carregarObjetivos() {
     { v: 'suspenso', label: '🔴 Suspenso', cor: '#DC2626' },
     { v: 'concluido', label: '🟡 Concluído', cor: '#CA8A04' },
   ];
+  if (window._objModoAvancado === undefined) {
+    try { window._objModoAvancado = localStorage.getItem('objModoAvancado') === '1'; } catch(e) { window._objModoAvancado = false; }
+  }
+  const travadoSimples = !!window._ocultarCamposAvancadosObjetivos;
+  const modoAvancado = !travadoSimples && window._objModoAvancado === true;
   body.innerHTML = `
+    ${!travadoSimples ? `
+    <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12.5px;color:var(--gr600);margin-bottom:10px">
+      <input type="checkbox" id="obj-modo-avancado-chk" ${modoAvancado ? 'checked' : ''} onchange="toggleModoAvancadoObjetivos(this.checked)" style="width:15px;height:15px;cursor:pointer">
+      ⚙️ Mostrar arranjo de ensino, status e critérios de manutenção/generalização
+    </label>` : ''}
     <div style="margin-bottom:14px">
       ${areas.map(a => {
         const tipoAtual = tiposMedida[a.key] || 'percentual';
@@ -25603,19 +25631,17 @@ async function carregarObjetivos() {
         const nivelAtual = niveisSuporte[a.key] || '1';
         const statusAtual = statusPrograma[a.key] || 'treino';
         return `
-        <div class="obj-area">
+        <div class="obj-area" id="obj-area-${a.key}">
           <div class="obj-area-label" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${a.label}
-            <span id="obj-${a.key}-nivel-badge" style="font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:100px;color:#fff;background:${OPCOES_NIVEL_SUPORTE.find(o=>o.v===nivelAtual).cor}">${OPCOES_NIVEL_SUPORTE.find(o=>o.v===nivelAtual).label}</span>
-            <select id="obj-${a.key}-status" class="fselect" style="font-size:10.5px;padding:2px 28px 2px 6px;width:auto">
-              ${OPCOES_STATUS_PROGRAMA.map(o => `<option value="${o.v}" ${o.v===statusAtual?'selected':''}>${o.label}</option>`).join('')}
-            </select>
+            <span id="obj-${a.key}-nivel-badge" class="obj-avancado-item" style="display:${modoAvancado?'inline-flex':'none'};font-size:10.5px;font-weight:700;padding:2px 9px;border-radius:100px;color:#fff;background:${OPCOES_NIVEL_SUPORTE.find(o=>o.v===nivelAtual).cor}">${OPCOES_NIVEL_SUPORTE.find(o=>o.v===nivelAtual).label}</span>
           </div>
           <textarea id="obj-${a.key}" placeholder="${a.ph}">${obj[a.key]||''}</textarea>
           <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
             <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="toggleBancoAlvos('${a.key}')">📚 Banco de alvos</button>
             <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="salvarAlvoNoBanco('${a.key}')">💾 Salvar este alvo no banco</button>
             <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="toggleBnccObjetivo('${a.key}')">📘 Gerar a partir da BNCC</button>
+            <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="iniciarAssistenteObjetivo('${a.key}')">🧭 Assistente</button>
           </div>
           <div id="obj-${a.key}-banco" style="display:none;margin-top:6px;border:1px solid var(--gr200);border-radius:8px;padding:8px">
             <input type="text" class="finput" placeholder="Buscar alvo…" style="margin-bottom:6px" oninput="filtrarBancoAlvos('${a.key}', this.value)">
@@ -25625,13 +25651,10 @@ async function carregarObjetivos() {
             <input type="text" class="finput" placeholder="Buscar habilidade da BNCC (ex: reconhecer números, nomear figuras…)" style="margin-bottom:6px" oninput="buscarBnccObjetivo('${a.key}', this.value)">
             <div id="obj-${a.key}-bncc-lista" style="max-height:160px;overflow-y:auto;font-size:12.5px"></div>
           </div>
+
+          <!-- Grupo 1 (sempre visível) — essencial pra registro e alerta funcionarem no Monitoramento -->
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;background:var(--gr50);border-radius:8px">
-            <div>
-              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Arranjo de Ensino</label>
-              <select id="obj-${a.key}-nivel" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px" onchange="atualizarBadgeNivelSuporte('${a.key}')">
-                ${OPCOES_NIVEL_SUPORTE.map(o => `<option value="${o.v}" ${o.v===nivelAtual?'selected':''}>${o.label}</option>`).join('')}
-              </select>
-            </div>
+            <div style="font-size:10.5px;font-weight:700;color:var(--gr400);width:100%;text-transform:uppercase;letter-spacing:.03em">📊 Como medir e avaliar</div>
             <div>
               <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Tipo de medida</label>
               <select id="obj-${a.key}-tipo" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px">
@@ -25652,25 +25675,44 @@ async function carregarObjetivos() {
               </label>
             </div>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;margin-top:8px;padding:8px 10px;background:#F0FDFA;border-radius:8px">
-            <div style="flex:1;min-width:220px">
-              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Generalização (opcional)</label>
-              <textarea id="obj-${a.key}-generalizacao" class="ftarea sm" style="min-height:40px;font-size:12.5px" placeholder="Ex: responder o antecedente em outros ambientes (clínica, casa ou escola) com pessoas diferentes">${crit.generalizacao || ''}</textarea>
-            </div>
-            <div>
-              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Manutenção (opcional)</label>
-              <div style="display:flex;align-items:center;gap:4px;font-size:12.5px;flex-wrap:wrap">
-                <span>Verificar</span>
-                <input type="number" id="obj-${a.key}-manut-vezes" min="1" value="${crit.manutencao?.vezes ?? ''}" placeholder="2" style="width:45px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
-                <span>vezes por</span>
-                <select id="obj-${a.key}-manut-unidade" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 6px;width:auto">
-                  <option value="semana" ${crit.manutencao?.unidade==='semana'?'selected':''}>semana</option>
-                  <option value="mes" ${crit.manutencao?.unidade==='mes'?'selected':''}>mês</option>
-                  <option value="dia" ${crit.manutencao?.unidade==='dia'?'selected':''}>dia</option>
+
+          <!-- Grupo 2 (opcional, atrás do "modo avançado") — plano terapêutico -->
+          <div class="obj-avancado-item" id="obj-${a.key}-plano" style="display:${modoAvancado?'block':'none'};margin-top:8px">
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#EEF2FF;border-radius:8px 8px 0 0">
+              <div style="font-size:10.5px;font-weight:700;color:var(--gr400);width:100%;text-transform:uppercase;letter-spacing:.03em">🗂️ Plano terapêutico</div>
+              <div>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Arranjo de Ensino</label>
+                <select id="obj-${a.key}-nivel" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px" onchange="atualizarBadgeNivelSuporte('${a.key}')">
+                  ${OPCOES_NIVEL_SUPORTE.map(o => `<option value="${o.v}" ${o.v===nivelAtual?'selected':''}>${o.label}</option>`).join('')}
                 </select>
-                <span>por</span>
-                <input type="number" id="obj-${a.key}-manut-periodo" min="1" value="${crit.manutencao?.periodoDias ?? ''}" placeholder="30" style="width:50px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
-                <span>dias</span>
+              </div>
+              <div>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Status do programa</label>
+                <select id="obj-${a.key}-status" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px">
+                  ${OPCOES_STATUS_PROGRAMA.map(o => `<option value="${o.v}" ${o.v===statusAtual?'selected':''}>${o.label}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;padding:8px 10px;background:#F0FDFA;border-radius:0 0 8px 8px">
+              <div style="flex:1;min-width:220px">
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Generalização (opcional)</label>
+                <textarea id="obj-${a.key}-generalizacao" class="ftarea sm" style="min-height:40px;font-size:12.5px" placeholder="Ex: responder o antecedente em outros ambientes (clínica, casa ou escola) com pessoas diferentes">${crit.generalizacao || ''}</textarea>
+              </div>
+              <div>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Manutenção (opcional)</label>
+                <div style="display:flex;align-items:center;gap:4px;font-size:12.5px;flex-wrap:wrap">
+                  <span>Verificar</span>
+                  <input type="number" id="obj-${a.key}-manut-vezes" min="1" value="${crit.manutencao?.vezes ?? ''}" placeholder="2" style="width:45px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
+                  <span>vezes por</span>
+                  <select id="obj-${a.key}-manut-unidade" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 6px;width:auto">
+                    <option value="semana" ${crit.manutencao?.unidade==='semana'?'selected':''}>semana</option>
+                    <option value="mes" ${crit.manutencao?.unidade==='mes'?'selected':''}>mês</option>
+                    <option value="dia" ${crit.manutencao?.unidade==='dia'?'selected':''}>dia</option>
+                  </select>
+                  <span>por</span>
+                  <input type="number" id="obj-${a.key}-manut-periodo" min="1" value="${crit.manutencao?.periodoDias ?? ''}" placeholder="30" style="width:50px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
+                  <span>dias</span>
+                </div>
               </div>
             </div>
           </div>
@@ -25682,6 +25724,67 @@ async function carregarObjetivos() {
       <button class="btn-copy" onclick="baixarFichaRegistroABA()">📋 Ficha de Registro ABA</button>
       <button class="btn-copy" onclick="baixarPDFObjetivosTerapeuticos()">📄 Baixar PDF dos Objetivos</button>
     </div>`;
+}
+
+// Assistente guiado: em vez de uma tela nova duplicando os campos, destaca em sequência os
+// blocos já existentes do formulário (objetivo → como medir → plano terapêutico), ligando o
+// modo avançado automaticamente quando chega nos campos opcionais. Pedido depois que a tela de
+// Objetivos Terapêuticos ficou densa demais pra preencher "na mão" sem roteiro.
+window._assistenteObj = null;
+function iniciarAssistenteObjetivo(areaKey) {
+  window._assistenteObj = { areaKey, passo: 0 };
+  const passos = [
+    { alvo: () => document.getElementById(`obj-${areaKey}`), texto: '1/3 — Escreva o objetivo (ou use o Banco de alvos / Gerar a partir da BNCC logo abaixo).' },
+    { alvo: () => document.getElementById(`obj-area-${areaKey}`)?.querySelector(`#obj-${areaKey}-tipo`)?.closest('div')?.parentElement, texto: '2/3 — Escolha o tipo de medida e, se quiser, o critério de domínio.' },
+    { alvo: () => { toggleModoAvancadoObjetivos(true); const chk = document.getElementById('obj-modo-avancado-chk'); if (chk) chk.checked = true; return document.getElementById(`obj-${areaKey}-plano`); }, texto: '3/3 — Opcional: arranjo de ensino, status, generalização e manutenção. Pode pular se não usar.' },
+  ];
+  window._assistenteObjPassos = passos;
+  mostrarPassoAssistenteObj();
+}
+function mostrarPassoAssistenteObj() {
+  const st = window._assistenteObj;
+  if (!st) return;
+  document.getElementById('assistente-obj-bar')?.remove();
+  document.querySelectorAll('.obj-assistente-destaque').forEach(el => el.classList.remove('obj-assistente-destaque'));
+  const passos = window._assistenteObjPassos;
+  const passo = passos[st.passo];
+  const alvo = passo?.alvo();
+  if (alvo) {
+    alvo.classList.add('obj-assistente-destaque');
+    alvo.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  const bar = document.createElement('div');
+  bar.id = 'assistente-obj-bar';
+  bar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#1E293B;color:#fff;padding:10px 16px;border-radius:999px;display:flex;align-items:center;gap:12px;font-size:12.5px;z-index:2000;box-shadow:0 6px 20px rgba(0,0,0,.25)';
+  bar.innerHTML = `
+    <span>🧭 ${escapeHtml(passo.texto)}</span>
+    ${st.passo > 0 ? `<button onclick="passoAssistenteObj(-1)" style="background:transparent;border:1px solid #475569;color:#fff;border-radius:999px;padding:4px 12px;cursor:pointer;font-size:12px">Voltar</button>` : ''}
+    ${st.passo < passos.length - 1
+      ? `<button onclick="passoAssistenteObj(1)" style="background:#2563EB;border:none;color:#fff;border-radius:999px;padding:4px 14px;cursor:pointer;font-size:12px">Próximo</button>`
+      : `<button onclick="encerrarAssistenteObj()" style="background:#16A34A;border:none;color:#fff;border-radius:999px;padding:4px 14px;cursor:pointer;font-size:12px">Concluir</button>`}
+    <button onclick="encerrarAssistenteObj()" title="Fechar assistente" style="background:transparent;border:none;color:#94A3B8;cursor:pointer;font-size:14px">✕</button>`;
+  document.body.appendChild(bar);
+}
+function passoAssistenteObj(delta) {
+  if (!window._assistenteObj) return;
+  window._assistenteObj.passo += delta;
+  mostrarPassoAssistenteObj();
+}
+function encerrarAssistenteObj() {
+  document.getElementById('assistente-obj-bar')?.remove();
+  document.querySelectorAll('.obj-assistente-destaque').forEach(el => el.classList.remove('obj-assistente-destaque'));
+  window._assistenteObj = null;
+}
+
+// Alterna entre a visão simples (só o essencial pro registro/monitoramento funcionar) e a
+// completa (arranjo de ensino, status, generalização, manutenção) — pedido depois que a tela
+// ficou pesada com tanto campo exposto ao mesmo tempo. Preferência salva por profissional.
+function toggleModoAvancadoObjetivos(ligado) {
+  window._objModoAvancado = ligado;
+  try { localStorage.setItem('objModoAvancado', ligado ? '1' : '0'); } catch(e) {}
+  document.querySelectorAll('.obj-avancado-item').forEach(el => {
+    el.style.display = ligado ? (el.tagName === 'SPAN' ? 'inline-flex' : 'block') : 'none';
+  });
 }
 
 // ── BANCO DE ALVOS TERAPÊUTICOS ──────────────────────────────
