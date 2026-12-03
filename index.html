@@ -25638,18 +25638,17 @@ async function carregarObjetivos() {
           </div>
           <textarea id="obj-${a.key}" placeholder="${a.ph}">${obj[a.key]||''}</textarea>
           <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap">
-            <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="toggleBancoAlvos('${a.key}')">📚 Banco de alvos</button>
+            <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="toggleAlvoExistente('${a.key}')">🔎 Usar alvo existente (banco ou BNCC)</button>
             <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="salvarAlvoNoBanco('${a.key}')">💾 Salvar este alvo no banco</button>
-            <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="toggleBnccObjetivo('${a.key}')">📘 Gerar a partir da BNCC</button>
             <button type="button" class="btn-sm-ghost" style="font-size:11.5px" onclick="iniciarAssistenteObjetivo('${a.key}')">🧭 Assistente</button>
           </div>
-          <div id="obj-${a.key}-banco" style="display:none;margin-top:6px;border:1px solid var(--gr200);border-radius:8px;padding:8px">
+          <div id="obj-${a.key}-alvo-existente" style="display:none;margin-top:6px;border:1px solid var(--gr200);border-radius:8px;padding:8px">
+            <div style="font-size:10.5px;font-weight:700;color:var(--gr400);text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px">📚 Banco de alvos</div>
             <input type="text" class="finput" placeholder="Buscar alvo…" style="margin-bottom:6px" oninput="filtrarBancoAlvos('${a.key}', this.value)">
-            <div id="obj-${a.key}-banco-lista" style="max-height:160px;overflow-y:auto;font-size:12.5px"></div>
-          </div>
-          <div id="obj-${a.key}-bncc" style="display:none;margin-top:6px;border:1px solid var(--gr200);border-radius:8px;padding:8px">
+            <div id="obj-${a.key}-banco-lista" style="max-height:130px;overflow-y:auto;font-size:12.5px;margin-bottom:10px"></div>
+            <div style="font-size:10.5px;font-weight:700;color:var(--gr400);text-transform:uppercase;letter-spacing:.03em;margin-bottom:4px;border-top:1px dashed var(--gr200);padding-top:8px">📘 Habilidades da BNCC</div>
             <input type="text" class="finput" placeholder="Buscar habilidade da BNCC (ex: reconhecer números, nomear figuras…)" style="margin-bottom:6px" oninput="buscarBnccObjetivo('${a.key}', this.value)">
-            <div id="obj-${a.key}-bncc-lista" style="max-height:160px;overflow-y:auto;font-size:12.5px"></div>
+            <div id="obj-${a.key}-bncc-lista" style="max-height:130px;overflow-y:auto;font-size:12.5px"></div>
           </div>
 
           <!-- Grupo 1 (sempre visível) — essencial pra registro e alerta funcionarem no Monitoramento -->
@@ -25734,7 +25733,7 @@ window._assistenteObj = null;
 function iniciarAssistenteObjetivo(areaKey) {
   window._assistenteObj = { areaKey, passo: 0 };
   const passos = [
-    { alvo: () => document.getElementById(`obj-${areaKey}`), texto: '1/3 — Escreva o objetivo (ou use o Banco de alvos / Gerar a partir da BNCC logo abaixo).' },
+    { alvo: () => document.getElementById(`obj-${areaKey}`), texto: '1/3 — Escreva o objetivo (ou use "🔎 Usar alvo existente" logo abaixo).' },
     { alvo: () => document.getElementById(`obj-area-${areaKey}`)?.querySelector(`#obj-${areaKey}-tipo`)?.closest('div')?.parentElement, texto: '2/3 — Escolha o tipo de medida e, se quiser, o critério de domínio.' },
     { alvo: () => { toggleModoAvancadoObjetivos(true); const chk = document.getElementById('obj-modo-avancado-chk'); if (chk) chk.checked = true; return document.getElementById(`obj-${areaKey}-plano`); }, texto: '3/3 — Opcional: arranjo de ensino, status, generalização e manutenção. Pode pular se não usar.' },
   ];
@@ -25792,12 +25791,17 @@ function toggleModoAvancadoObjetivos(ligado) {
 // inconsistência entre o que é registrado e o que é de fato aplicado — pedido em reunião pela
 // Camila, no mesmo espírito do banco de habilidades da BNCC que já usamos em outras telas.
 window._bancoAlvosCache = {};
-async function toggleBancoAlvos(areaKey) {
-  const painel = document.getElementById(`obj-${areaKey}-banco`);
+// Painel único combinando banco de alvos + habilidades da BNCC — antes eram 2 botões/painéis
+// separados competindo visualmente com o campo de Objetivo logo acima; agora é 1 botão só.
+async function toggleAlvoExistente(areaKey) {
+  const painel = document.getElementById(`obj-${areaKey}-alvo-existente`);
   if (!painel) return;
   const abrindo = painel.style.display === 'none';
   painel.style.display = abrindo ? 'block' : 'none';
-  if (abrindo && !window._bancoAlvosCache[areaKey]) {
+  if (abrindo) await carregarBancoAlvosSeNecessario(areaKey);
+}
+async function carregarBancoAlvosSeNecessario(areaKey) {
+  if (!window._bancoAlvosCache[areaKey]) {
     let q = db.from('banco_alvos_terapeuticos').select('id,texto,compartilhada,organizacao_id').eq('area', areaKey);
     q = window._organizacaoId
       ? q.or(`organizacao_id.is.null,organizacao_id.eq.${window._organizacaoId},compartilhada.eq.true`)
@@ -25834,10 +25838,6 @@ function usarAlvoDoBanco(areaKey, texto) {
 // habilidade já padronizada da BNCC e gerar o objetivo automaticamente a partir dela — reaproveita
 // o mesmo banco de habilidades já usado em Nova Adaptação, sem chamada de IA (texto determinístico,
 // auditável e sem custo extra).
-function toggleBnccObjetivo(areaKey) {
-  const painel = document.getElementById(`obj-${areaKey}-bncc`);
-  if (painel) painel.style.display = painel.style.display === 'none' ? 'block' : 'none';
-}
 let _bnccObjetivoDebounce = null;
 function buscarBnccObjetivo(areaKey, termo) {
   clearTimeout(_bnccObjetivoDebounce);
@@ -26159,7 +26159,10 @@ async function salvarObjetivos(perfilId) {
   const objetivosAtualizadosEm = { ...(existing?.objetivos_atualizados_em || {}) };
   if (existing) {
     areas.forEach(a => {
-      if (existing[a] && payload[a] && existing[a] !== payload[a]) objetivosAtualizadosEm[a] = new Date().toISOString();
+      // Marca mudança tanto quando o texto é trocado por outro quanto quando é apagado (texto
+      // -> vazio) — antes só detectava texto-pra-texto, perdendo o marcador de "mudança de
+      // objetivo" no gráfico quando a meta era simplesmente removida.
+      if (existing[a] && existing[a] !== payload[a]) objetivosAtualizadosEm[a] = new Date().toISOString();
     });
   }
   payload.objetivos_atualizados_em = objetivosAtualizadosEm;
@@ -28246,6 +28249,16 @@ const UNIDADE_TIPO_MEDIDA = { frequencia: 'vezes', duracao: 'min', latencia: 'se
 // 'ok'/'parcial'/'nao' de antes dessa mudança).
 const VALOR_TALLY_ANTIGO = { ok: { ind: 1 }, parcial: { ind: 0.5, dica: 0.5 }, nao: { erro: 1 } };
 
+// Cálculo único de % independente/com dica/erro a partir de um tally {ind,dica,erro,aus} (ou das
+// somas agregadas de vários registros) — essa fórmula estava duplicada em ~5 lugares (gráfico,
+// histórico, CSV, relatório de evolução), com risco de ficar inconsistente se só uma cópia fosse
+// ajustada no futuro. Retorna null quando não há nenhuma tentativa registrada.
+function calcTallyPercentuais(ind, dica, erro, aus) {
+  const tot = (ind||0) + (dica||0) + (erro||0) + (aus||0);
+  if (!tot) return null;
+  return { tot, pctInd: (ind||0) / tot * 100, pctDica: (dica||0) / tot * 100, pctErro: (erro||0) / tot * 100 };
+}
+
 // Agrupa os registros por dia e monta, pra cada área, as séries cronológicas necessárias:
 // % Independente / % Com dica / % Erro (tipo percentual/sondagem, a partir das tentativas),
 // ou a média do valor bruto (tipo frequência/duração/latência) — base compartilhada entre os
@@ -28274,27 +28287,26 @@ function construirSequenciasMonitoramento(regs, areas) {
     datasKeys.forEach(dk => {
       const vals = porData.get(dk)[a];
       if (!vals || !vals.length) { dataPontosInd.push(null); dataPontosDica.push(null); dataPontosErro.push(null); dataPontosNumerico.push(null); return; }
-      let somaInd = 0, somaDica = 0, somaErro = 0, somaTotal = 0;
+      let somaInd = 0, somaDica = 0, somaErro = 0, somaAus = 0;
       const numericos = [];
       vals.forEach(v => {
         if (v && typeof v === 'object') {
-          const ind = v.ind||0, dica = v.dica||0, erro = v.erro||0, aus = v.aus||0;
-          const tot = ind + dica + erro + aus;
-          if (tot > 0) { somaInd += ind; somaDica += dica; somaErro += erro; somaTotal += tot; }
+          somaInd += v.ind||0; somaDica += v.dica||0; somaErro += v.erro||0; somaAus += v.aus||0;
         } else if (typeof v === 'number') {
           numericos.push(v);
         } else if (VALOR_TALLY_ANTIGO[v]) {
           const t = VALOR_TALLY_ANTIGO[v];
-          somaInd += t.ind||0; somaDica += t.dica||0; somaErro += t.erro||0; somaTotal += 1;
+          somaInd += t.ind||0; somaDica += t.dica||0; somaErro += t.erro||0;
         }
       });
+      const percentuais = calcTallyPercentuais(somaInd, somaDica, somaErro, somaAus);
       if (numericos.length) {
         dataPontosNumerico.push(numericos.reduce((s,x)=>s+x,0) / numericos.length);
         dataPontosInd.push(null); dataPontosDica.push(null); dataPontosErro.push(null);
-      } else if (somaTotal > 0) {
-        dataPontosInd.push(somaInd/somaTotal*100);
-        dataPontosDica.push(somaDica/somaTotal*100);
-        dataPontosErro.push(somaErro/somaTotal*100);
+      } else if (percentuais) {
+        dataPontosInd.push(percentuais.pctInd);
+        dataPontosDica.push(percentuais.pctDica);
+        dataPontosErro.push(percentuais.pctErro);
         dataPontosNumerico.push(null);
       } else {
         dataPontosInd.push(null); dataPontosDica.push(null); dataPontosErro.push(null); dataPontosNumerico.push(null);
@@ -28534,8 +28546,8 @@ async function carregarMonitoramento() {
                   <div style="display:flex;flex-wrap:wrap;gap:5px">
                     ${Object.entries(r.resultados||{}).map(([k,v]) => {
                       if (v && typeof v === 'object') {
-                        const tot = (v.ind||0)+(v.dica||0)+(v.erro||0)+(v.aus||0);
-                        const pct = tot ? Math.round((v.ind||0)/tot*100) : 0;
+                        const percentuaisHist = calcTallyPercentuais(v.ind, v.dica, v.erro, v.aus);
+                        const pct = percentuaisHist ? Math.round(percentuaisHist.pctInd) : 0;
                         const tituloDetalhe = v.dicaDetalhe ? Object.entries(v.dicaDetalhe).map(([s,n]) => `${s.toUpperCase()}: ${n}`).join(', ') : '';
                         return `<span title="${escapeHtml(tituloDetalhe)}" style="font-size:11.5px;padding:2px 8px;border-radius:999px;background:#D1FAE5;color:#065F46">${labels[k]||k}: ${pct}% ind. (${v.ind||0}/${v.dica||0}/${v.erro||0}${v.aus?'/'+v.aus:''})${v.mt?' · MT:'+v.mt:''}${v.gen?' · GEN:'+v.gen:''}${v.dicaDetalhe?' 🔍':''}</span>`;
                       }
@@ -28598,8 +28610,9 @@ function exportarDadosMonitoramentoCSV() {
       const areaLabel = (labels[area] || area).replace(/^\S+\s/, '');
       const colsDicaDetalhe = () => siglasDica.map(s => (val?.dicaDetalhe?.[s.toLowerCase()]) || '');
       if (val && typeof val === 'object') {
-        const tot = (val.ind||0)+(val.dica||0)+(val.erro||0)+(val.aus||0);
-        const pct = tot ? Math.round((val.ind||0)/tot*100) : '';
+        const percentuaisCsv = calcTallyPercentuais(val.ind, val.dica, val.erro, val.aus);
+        const tot = percentuaisCsv ? percentuaisCsv.tot : 0;
+        const pct = percentuaisCsv ? Math.round(percentuaisCsv.pctInd) : '';
         linhas.push([dataStr, areaLabel, LABEL_TIPO_MEDIDA[tipo] || tipo, tot, val.ind||0, val.dica||0, ...colsDicaDetalhe(), val.erro||0, val.aus||0, pct, val.mt||'', val.gen||'', r.observacoes || '']);
       } else if (typeof val === 'number') {
         linhas.push([dataStr, areaLabel, LABEL_TIPO_MEDIDA[tipo] || tipo, '', val, '', ...siglasDica.map(()=>''), '', '', '', '', '', r.observacoes || '']);
@@ -28928,8 +28941,9 @@ async function gerarRelatorioEvolucao(perfilId) {
     const data = new Date(r.created_at).toLocaleDateString('pt-BR');
     const resultadosTxt = Object.entries(r.resultados||{}).map(([k,v]) => {
       if (v && typeof v === 'object') {
-        const tot = (v.ind||0)+(v.dica||0)+(v.erro||0)+(v.aus||0);
-        const pct = tot ? Math.round((v.ind||0)/tot*100) : 0;
+        const percentuaisEvo = calcTallyPercentuais(v.ind, v.dica, v.erro, v.aus);
+        const tot = percentuaisEvo ? percentuaisEvo.tot : 0;
+        const pct = percentuaisEvo ? Math.round(percentuaisEvo.pctInd) : 0;
         return `${labels[k]||k}: ${pct}% independente (${v.ind||0} independente, ${v.dica||0} com dica, ${v.erro||0} erro de ${tot} tentativas)`;
       }
       return `${labels[k]||k}: ${v}`;
@@ -29044,7 +29058,8 @@ function atualizarTentativaMon(area) {
     if (temDetalhe) monResultados[area].dicaDetalhe = dicaDetalhe;
   }
   const preview = document.getElementById(`mon-pct-preview-${area}`);
-  if (preview) preview.textContent = total ? `${total} tentativa${total>1?'s':''} — ${Math.round(ind/total*100)}% independente` : '';
+  const percentuaisPreview = calcTallyPercentuais(ind, dica, erro, aus);
+  if (preview) preview.textContent = percentuaisPreview ? `${percentuaisPreview.tot} tentativa${percentuaisPreview.tot>1?'s':''} — ${Math.round(percentuaisPreview.pctInd)}% independente` : '';
 }
 
 async function salvarMonitoramento(perfilId) {
