@@ -25569,6 +25569,15 @@ async function salvarPerfilClinico() {
 }
 
 // OBJETIVOS TERAPÊUTICOS
+// Selo de ajuda "?" com explicação em linguagem simples ao lado de um termo técnico — pedido
+// pra garantir que alguém do lado educacional (ex: um professor que precise preencher) consiga
+// entender o que está sendo pedido, mesmo sem domínio da terminologia de Análise do Comportamento.
+function ajudaCampo(texto) {
+  return `<span class="chip-wrap" style="display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:var(--gr200);color:var(--gr600);font-size:9px;font-weight:700;cursor:help;margin-left:3px;vertical-align:middle">?
+    <span class="chip-tooltip" style="bottom:auto;top:calc(100% + 6px)">${escapeHtml(texto)}</span>
+  </span>`;
+}
+
 async function carregarObjetivos() {
   const sel = document.getElementById('obj-aluno-sel');
   const id  = sel?.value;
@@ -25655,13 +25664,13 @@ async function carregarObjetivos() {
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;background:var(--gr50);border-radius:8px">
             <div style="font-size:10.5px;font-weight:700;color:var(--gr400);width:100%;text-transform:uppercase;letter-spacing:.03em">📊 Como medir e avaliar</div>
             <div>
-              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Tipo de medida</label>
+              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Tipo de medida ${ajudaCampo('Como você vai contar o progresso: % de vezes que acertou sozinho, quantas vezes o comportamento aconteceu, quanto tempo durou, etc.')}</label>
               <select id="obj-${a.key}-tipo" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px">
                 ${OPCOES_TIPO_MEDIDA.map(o => `<option value="${o.v}" ${o.v===tipoAtual?'selected':''}>${o.label}</option>`).join('')}
               </select>
             </div>
             <div>
-              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de domínio (opcional)</label>
+              <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de domínio (opcional) ${ajudaCampo('Quando você considera que o aluno já aprendeu isso de vez. Ex: acertar 80% das vezes, em 3 dias seguidos.')}</label>
               <div style="display:flex;align-items:center;gap:4px;font-size:12.5px;flex-wrap:wrap">
                 <input type="number" id="obj-${a.key}-crit-pct" min="0" max="100" value="${crit.percentual ?? ''}" placeholder="%" style="width:55px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
                 <span>% por</span>
@@ -25680,13 +25689,13 @@ async function carregarObjetivos() {
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 10px;background:#EEF2FF;border-radius:8px 8px 0 0">
               <div style="font-size:10.5px;font-weight:700;color:var(--gr400);width:100%;text-transform:uppercase;letter-spacing:.03em">🗂️ Plano terapêutico</div>
               <div>
-                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Arranjo de Ensino</label>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Arranjo de Ensino ${ajudaCampo('Esse objetivo é trabalhado com a turma toda, num grupinho pequeno, ou só com esse aluno (individual)?')}</label>
                 <select id="obj-${a.key}-nivel" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px" onchange="atualizarBadgeNivelSuporte('${a.key}')">
                   ${OPCOES_NIVEL_SUPORTE.map(o => `<option value="${o.v}" ${o.v===nivelAtual?'selected':''}>${o.label}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Status do programa</label>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Status do programa ${ajudaCampo('Esse objetivo está sendo trabalhado agora (treino), foi pausado (suspenso), ou já foi alcançado (concluído)?')}</label>
                 <select id="obj-${a.key}-status" class="fselect" style="font-size:12.5px;padding:4px 28px 4px 8px">
                   ${OPCOES_STATUS_PROGRAMA.map(o => `<option value="${o.v}" ${o.v===statusAtual?'selected':''}>${o.label}</option>`).join('')}
                 </select>
@@ -25694,11 +25703,11 @@ async function carregarObjetivos() {
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-start;padding:8px 10px;background:#F0FDFA;border-radius:0 0 8px 8px">
               <div style="flex:1;min-width:220px">
-                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Generalização (opcional)</label>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Generalização (opcional) ${ajudaCampo('O aluno também consegue fazer isso fora da clínica/sala, com outras pessoas ou em outros lugares? Descreva onde/com quem isso deveria acontecer também.')}</label>
                 <textarea id="obj-${a.key}-generalizacao" class="ftarea sm" style="min-height:40px;font-size:12.5px" placeholder="Ex: responder o antecedente em outros ambientes (clínica, casa ou escola) com pessoas diferentes">${crit.generalizacao || ''}</textarea>
               </div>
               <div>
-                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Manutenção (opcional)</label>
+                <label style="font-size:11px;color:var(--gr400);display:block;margin-bottom:2px">Critério de Manutenção (opcional) ${ajudaCampo('Depois que o aluno já souber fazer isso, de quanto em quanto tempo você vai conferir se ele ainda sabe (pra não esquecer)?')}</label>
                 <div style="display:flex;align-items:center;gap:4px;font-size:12.5px;flex-wrap:wrap">
                   <span>Verificar</span>
                   <input type="number" id="obj-${a.key}-manut-vezes" min="1" value="${crit.manutencao?.vezes ?? ''}" placeholder="2" style="width:45px;padding:4px 6px;border:1px solid var(--gr200);border-radius:6px">
