@@ -21837,6 +21837,10 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(fontSize + 0.5);
       const alturaChipAtiv = altLinha + 3;
+      // O contorno do chip sobe uns 5-6mm acima da linha de base "y" (pra caber o texto
+      // centralizado dentro do retângulo) — sem essa folga, um texto logo acima (ex: o
+      // enunciado de uma pergunta) fica colado/cortado pelo topo do próprio chip.
+      y += 3;
       if (y + alturaChipAtiv > H - rodapeH) {
         adicionarRodapePagina(doc, W, H, ml, mr, doc.internal.getNumberOfPages());
         doc.addPage();
@@ -22119,7 +22123,7 @@ const limpa = linhaT.replace(/^#{1,6}\s/, '').replace(/\*\*/g, '').replace(/^#+\
           y = 24;
         }
         linhasResto.forEach((l, li) => doc.text(l, ml, y + li * altLinha));
-        y += altResto;
+        y += altResto + 4;
       }
       continue;
     }
